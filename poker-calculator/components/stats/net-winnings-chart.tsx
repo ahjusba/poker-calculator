@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   ResponsiveContainer,
   LineChart,
@@ -57,6 +57,8 @@ function formatFullDate(time: number): string {
     year: 'numeric',
   });
 }
+
+const subscribeNoop = () => () => {};
 
 /** Converts an epoch timestamp to a yyyy-mm-dd string for date inputs. */
 function toDateInputValue(time: number): string {
@@ -141,7 +143,15 @@ export function NetWinningsChart({ rows }: NetWinningsChartProps) {
 
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set(topIds));
   const [startDate, setStartDate] = useState<string>(() => toDateInputValue(bounds.min));
-  const [endDate, setEndDate] = useState<string>(() => toDateInputValue(bounds.max));
+  const [endDateInput, setEndDate] = useState<string | null>(null);
+  // Empty on the server so the markup doesn't depend on the server's date.
+  const today = useSyncExternalStore(
+    subscribeNoop,
+    () => toDateInputValue(Date.now()),
+    () => '',
+  );
+  // Defaults to today until the user picks a date.
+  const endDate = endDateInput ?? today;
   const [xMode, setXMode] = useState<'time' | 'session'>('time');
   const [lastN, setLastN] = useState<number | ''>('');
   const [unlocked, setUnlocked] = useState(false);
@@ -155,7 +165,7 @@ export function NetWinningsChart({ rows }: NetWinningsChartProps) {
     return { start, end };
   }, [startDate, endDate]);
 
-  const timeData = useMemo(() => buildChartData(rows, range), [rows, range]);
+  const timeData = useMemo(() => buildChartData(rows, range, true), [rows, range]);
 
   // Session-count data: the last N sessions of the full timeline, numbered.
   const sessionData = useMemo(() => {
@@ -412,7 +422,7 @@ export function NetWinningsChart({ rows }: NetWinningsChartProps) {
                 type="date"
                 value={startDate}
                 min={toDateInputValue(bounds.min)}
-                max={endDate || toDateInputValue(bounds.max)}
+                max={endDate || today}
                 onChange={e => setStartDate(e.target.value)}
                 className="input-field"
               />
@@ -423,7 +433,7 @@ export function NetWinningsChart({ rows }: NetWinningsChartProps) {
                 type="date"
                 value={endDate}
                 min={startDate || toDateInputValue(bounds.min)}
-                max={toDateInputValue(bounds.max)}
+                max={today}
                 onChange={e => setEndDate(e.target.value)}
                 className="input-field"
               />
@@ -432,7 +442,7 @@ export function NetWinningsChart({ rows }: NetWinningsChartProps) {
               type="button"
               onClick={() => {
                 setStartDate(toDateInputValue(bounds.min));
-                setEndDate(toDateInputValue(bounds.max));
+                setEndDate(null);
               }}
               className="btn-secondary whitespace-nowrap"
             >

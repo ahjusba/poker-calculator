@@ -102,19 +102,30 @@ export function getTopPlayerIds(players: PlayerMeta[], n: number): number[] {
  * Cumulative values are always computed from all-time history; an optional date
  * range only clips which timestamps are shown, so a line entering the visible
  * window reflects the player's true running balance at that point.
+ *
+ * With `groupByDay`, sessions on the same local calendar day are merged into a
+ * single point timestamped at the start of that day.
  */
 export function buildChartData(
   rows: PlayerSessionResult[],
   range?: DateRange,
+  groupByDay = false,
 ): ChartPoint[] {
   if (rows.length === 0) return [];
+
+  const timeOf = (row: PlayerSessionResult): number => {
+    const d = new Date(row.created_at);
+    return groupByDay
+      ? new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+      : d.getTime();
+  };
 
   // Per-player first game time (all-time) for leading-null clipping.
   const firstSeen = new Map<number, number>();
   const timeSet = new Set<number>();
 
   for (const row of rows) {
-    const t = new Date(row.created_at).getTime();
+    const t = timeOf(row);
     timeSet.add(t);
     const existing = firstSeen.get(row.player_id);
     if (existing === undefined || t < existing) {
@@ -132,7 +143,7 @@ export function buildChartData(
   // Group net amounts by timestamp for efficient sweeping.
   const netByTime = new Map<number, Map<number, number>>();
   for (const row of rows) {
-    const t = new Date(row.created_at).getTime();
+    const t = timeOf(row);
     let perPlayer = netByTime.get(t);
     if (!perPlayer) {
       perPlayer = new Map<number, number>();
