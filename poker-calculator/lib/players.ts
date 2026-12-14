@@ -167,7 +167,11 @@ export async function getPlayerStats(playerId: number): Promise<PlayerStats | un
   return undefined;
 }
 
-export async function getAllPlayerStats(): Promise<PlayerStats[]> {
+export async function getAllPlayerStats(year?: number): Promise<PlayerStats[]> {
+  // When a year is given, only sessions from 1.1. to 31.12. of that year are counted
+  const startDate = year !== undefined ? `${year}-01-01` : null;
+  const endDate = year !== undefined ? `${year + 1}-01-01` : null;
+
   const result = await sql`
     SELECT 
       p.id,
@@ -179,11 +183,14 @@ export async function getAllPlayerStats(): Promise<PlayerStats[]> {
     FROM players p
     LEFT JOIN (
       SELECT 
-        player_id,
-        COUNT(DISTINCT session_id) as sessions,
-        SUM(net_amount) as net_winnings
-      FROM session_participants
-      GROUP BY player_id
+        sp.player_id,
+        COUNT(DISTINCT sp.session_id) as sessions,
+        SUM(sp.net_amount) as net_winnings
+      FROM session_participants sp
+      JOIN sessions s ON s.id = sp.session_id
+      WHERE (${startDate}::timestamp IS NULL OR s.created_at >= ${startDate}::timestamp)
+        AND (${endDate}::timestamp IS NULL OR s.created_at < ${endDate}::timestamp)
+      GROUP BY sp.player_id
     ) stats ON stats.player_id = p.id
     LEFT JOIN (
       SELECT 

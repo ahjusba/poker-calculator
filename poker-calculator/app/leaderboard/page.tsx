@@ -19,13 +19,14 @@ const formatCurrency = (amount: number) => {
 
 export default async function LeaderboardPage() {
   // Fetch data directly on the server
-  const allPlayers = await getAllPlayerStats();
+  const year = new Date().getFullYear();
+  const allPlayers = await getAllPlayerStats(year);
   
   // Filter to only show players with at least 1 session, limited to top N
   const players = allPlayers.filter(player => player.sessions > 0).slice(0, MAX_LEADERBOARD_PLAYERS);
 
   return (
-    <PageContainer title="🏆 Leaderboard" maxWidth="2xl">
+    <PageContainer title={`🏆 Leaderboard ${year}`} maxWidth="2xl">
       {players.length === 0 ? (
         <div className="card text-center">
           <p className="text-poker-sage text-lg">
